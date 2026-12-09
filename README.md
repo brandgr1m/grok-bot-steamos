@@ -2,9 +2,7 @@
 
 This installs Grok Bot on a Steam Deck or Steam Machine the way a working Game Mode setup does: a stable launcher, a non-Steam shortcut with library art, a keyboard fix so the on-screen keyboard does not type twice, optional autostart, an optional Decky top bar icon, and optional link handling.
 
-![Screenshot placeholder: Grok Bot icon in the Game Mode top bar](docs/screenshot.svg)
-
-Replace `docs/screenshot.svg` with a real screenshot of the top bar icon when you have one.
+![Steam Big Picture library with the Grok Bot shortcut's custom art and the blue Grok Bot icon in the top bar](docs/images/big-picture-library.png)
 
 ## Quick start
 
@@ -20,9 +18,15 @@ On the SteamOS device, in Desktop Mode, clone this repository and run:
 
 The script does not ask questions. A Grok Bot that is already connected to the machine can ask what you want and pass the flags. That conversation is described in `skills/steamos-grok-bot-setup/SKILL.md`.
 
-The top bar icon needs [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). If Decky is missing, the installer copies the plugin and prints how to install Decky. Run `./install.sh --plugin` again after that.
-
 If Steam is running, quit it before the shortcut can be written to `shortcuts.vdf`, unless Steam's debugger on `127.0.0.1:8080` is available. The installer says which case it hit. It never stops Grok Bot.
+
+## Top bar
+
+The Decky plugin adds a blue Grok Bot icon to the Big Picture top bar, between the Wi-Fi icon and the clock. The D-pad can select it, and A opens Grok Bot.
+
+![Big Picture top bar: search, battery, Wi-Fi, the blue Grok Bot icon, and the clock](docs/images/top-bar.png)
+
+The icon needs [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader). If Decky is missing, the installer copies the plugin and prints how to install Decky. Run `./install.sh --plugin` again after that.
 
 ## Build the top bar plugin
 
