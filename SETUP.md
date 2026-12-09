@@ -82,6 +82,7 @@ Copy `dist/index.js`, `main.py`, `steam_ids.py`, `plugin.json`, and `package.jso
 
 ```
 install.sh                        apply the setup
+uninstall.sh                      remove it; keeps the AppImage and does not stop Grok Bot
 lib/common.sh                     shared installer helpers
 scripts/steam_shortcut.py         shortcut ids and shortcuts.vdf
 scripts/cdp.mjs                   run a snippet in Steam's UI debugger
