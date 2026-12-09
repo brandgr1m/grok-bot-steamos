@@ -2,6 +2,8 @@
 
 This repository is a generic setup for Grok Bot on a Steam Deck or Steam Machine (SteamOS, gamescope Game Mode). Paths and non-Steam shortcut ids are computed on the machine where it runs. Nothing here is tied to one home directory or one Steam account.
 
+`install.sh` applies it. It does not prompt, and it does not stop or signal Grok Bot. `install.sh --help` lists every flag. Optional pieces stay as they are unless a flag turns them on or off. `./install.sh --dry-run` prints the plan. Anything it changes is copied under `~/.local/share/grok-bot/backups/` first.
+
 ## What the top bar plugin does
 
 The Decky Loader plugin "Grok Bot Top Bar" puts an animated Grok Bot face in Big Picture's top bar, next to the Wi-Fi icon and just left of the clock. The face is the avatar of the bot that was active most recently, in that bot's colour. It blinks and glances on the same timing as Grok Bot's own tray icon. If Grok Bot is not running, it shows the Grok Bot logo, dimmed.
@@ -79,10 +81,15 @@ Copy `dist/index.js`, `main.py`, `steam_ids.py`, `plugin.json`, and `package.jso
 ## File map
 
 ```
+install.sh                        apply the setup
+lib/common.sh                     shared installer helpers
+scripts/steam_shortcut.py         shortcut ids and shortcuts.vdf
 scripts/cdp.mjs                   run a snippet in Steam's UI debugger
 scripts/test_steam_ids.py        shortcut id formula
-grok-bot-launchers/               scripts to copy to ~/.local/share/grok-bot/
+tests/roundtrip.sh                fake-home install check
+grok-bot-launchers/               scripts copied to ~/.local/share/grok-bot/
 autostart/                        desktop and systemd templates (@GROK_DIR@)
+assets/library/                   default grid, hero, logo, and icon
 grokbot-topbar/plugin/            Decky plugin source
 grokbot-topbar/deploy.sh          live Decky install
 ```

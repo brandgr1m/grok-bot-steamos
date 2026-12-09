@@ -1,5 +1,6 @@
 [Unit]
 Description=Start Grok Bot in Game Mode
+# X-GrokBot-Setup=1
 After=gamescope-session.service
 PartOf=gamescope-session.target
 
