@@ -1,6 +1,6 @@
 {
   "name": "grokbot-topbar",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Animated Grok Bot icon in the Big Picture top bar",
   "type": "module",
   "scripts": { "build": "rollup -c" },

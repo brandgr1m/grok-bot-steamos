@@ -5,7 +5,7 @@ PartOf=gamescope-session.target
 
 [Service]
 ExecStartPre=/bin/sleep 5
-ExecStart=/home/deck/.local/share/grok-bot/gamemode-autostart.sh
+ExecStart=@GROK_DIR@/gamemode-autostart.sh
 Restart=no
 
 [Install]

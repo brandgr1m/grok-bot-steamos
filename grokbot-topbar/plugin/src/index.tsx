@@ -3,15 +3,21 @@ import { findClassModule, findModule, Focusable, PanelSection, PanelSectionRow, 
 import { createElement, useEffect, useRef, useState } from "react";
 import { FACES, BRAND } from "./assets";
 
-// Grok Bot non-Steam shortcut
-const APPID = 4093080514;
-const GAMEID = "17579646947558424576";
+// The shortcut id depends on this machine's launcher path. The backend reports it.
+// game_id stays a string: the 64-bit value does not fit in a JavaScript number.
+let shortcutAppId = 0;
+let shortcutGameId = "";
 const ICON_ID = "grokbot-topbar-icon";
 const PREF_KEY = "grokbot-topbar-enabled";
 
-type Status = { running: boolean; shown?: boolean; agent: { name: string; shape: string; color: string } | null; unread: number; active_ago: number | null };
+type Status = {
+  running: boolean; shown?: boolean;
+  agent: { name: string; shape: string; color: string } | null;
+  unread: number; active_ago: number | null;
+  shortcut_appid?: number; game_id?: string;
+};
 const getStatus = callable<[], Status>("status");
-const showGrok = callable<[mode: string], { ok: boolean; how: string }>("show");
+const showGrok = callable<[mode: string], { ok: boolean; how: string; shortcut_appid?: number; game_id?: string }>("show");
 const hideGrok = callable<[], boolean>("hide");
 
 // Grok Bot's own avatar palette (Foe() in Grok Bot main-app). Black is lightened so it shows on Steam's dark bar.
@@ -46,6 +52,12 @@ function nextSequence(): Step[] {
 
 // ---- state ----
 let status: Status = { running: false, agent: null, unread: 0, active_ago: null };
+
+function noteStatus(next: Status) {
+  status = next;
+  if (typeof next.shortcut_appid === "number" && next.shortcut_appid > 0) shortcutAppId = next.shortcut_appid;
+  if (next.game_id) shortcutGameId = next.game_id;
+}
 let animTimer: number | undefined;
 let queue: Step[] = [];
 let el: HTMLDivElement | null = null;
@@ -62,7 +74,7 @@ const isRunning = () => {
   if (status.running) return true;
   try {
     const ra = (window as any).SteamUIStore?.RunningApps;
-    if (Array.isArray(ra)) return ra.some((a: any) => a?.appid === APPID);
+    if (Array.isArray(ra) && shortcutAppId) return ra.some((a: any) => a?.appid === shortcutAppId);
   } catch { /* ignore */ }
   return false;
 };
@@ -91,7 +103,8 @@ let lastTap = 0;
 let pendingShow = false;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const steamListsGrok = () => {
-  try { return ((window as any).SteamUIStore?.RunningApps ?? []).some((a: any) => a?.appid === APPID); } catch { return false; }
+  if (!shortcutAppId) return false;
+  try { return ((window as any).SteamUIStore?.RunningApps ?? []).some((a: any) => a?.appid === shortcutAppId); } catch { return false; }
 };
 
 async function onTap(ev?: Event) {
@@ -101,14 +114,19 @@ async function onTap(ev?: Event) {
   lastTap = Date.now();
   pendingShow = true;
   try {
+    if (!shortcutAppId) {
+      try { noteStatus(await getStatus()); } catch { /* show() still tags the window */ }
+    }
     // backend: unhide/start it and tag its window with the shortcut id, so Steam treats it as the running
     // app (that's what gives it Steam Input: Steam+X keyboard, trackpad mouse).
     const r = await showGrok("steam");
+    if (typeof r?.shortcut_appid === "number" && r.shortcut_appid > 0) shortcutAppId = r.shortcut_appid;
+    if (r?.game_id) shortcutGameId = r.game_id;
     if (r?.ok) {
       const S = (window as any).SteamUIStore;
       for (let i = 0; i < 30 && !steamListsGrok(); i++) await sleep(100);
-      if (steamListsGrok()) {
-        S.SetRunningApp(APPID);
+      if (steamListsGrok() && shortcutAppId) {
+        S.SetRunningApp(shortcutAppId);
         S.NavigateToRunningApp();
       } else {
         await showGrok("private"); // Steam didn't pick it up: front it ourselves (typing works, no Steam Input)
@@ -118,7 +136,7 @@ async function onTap(ev?: Event) {
       try { S?.WindowStore?.GamepadUIMainWindowInstance?.MenuStore?.CloseSideMenus?.(); } catch { /* ignore */ }
     } else {
       console.warn("[grokbot-topbar] show failed:", r?.how);
-      if (!isRunning()) (window as any).SteamClient.Apps.RunGame(GAMEID, "", -1, 100); // last resort: old Steam launch
+      if (!isRunning() && shortcutGameId) (window as any).SteamClient.Apps.RunGame(shortcutGameId, "", -1, 100);
     }
   } catch (e) {
     console.warn("[grokbot-topbar] tap failed", e);
@@ -265,7 +283,7 @@ function removeIcon() {
 
 async function poll() {
   try {
-    status = await getStatus();
+    noteStatus(await getStatus());
     if (!status.shown) shown = false;
     else shown = true;
   } catch { /* keep last */ }
@@ -283,7 +301,7 @@ let listedSince = 0;
 function watchSteamButton() {
   try {
     const S = (window as any).SteamUIStore;
-    if (!pendingShow && steamListsGrok() && S?.MainRunningAppID !== APPID) {
+    if (!pendingShow && steamListsGrok() && S?.MainRunningAppID !== shortcutAppId) {
       if (!listedSince) listedSince = Date.now();
       else if (Date.now() - listedSince > 2000) { listedSince = 0; backToSteam(); return; }
     } else listedSince = 0;

@@ -1,22 +1,72 @@
 #!/bin/bash
-# Default http/https handler (grokbot-open-link.desktop). Desktop Mode: plain Brave.
-# Game Mode (gamescope): hand the URL to the Brave Steam shortcut so Steam brings it to the front.
+# http/https handler. In Desktop Mode it runs the browser directly. In Game
+# Mode it hands the URL to the browser's Steam shortcut so gamescope focuses
+# it. browser-launch.sh, browser-gameid, browser-appid, browser-class and
+# browser-pgrep are written by the installer.
+set -euo pipefail
 D="$(dirname "$(readlink -f "$0")")"
-URL="$1"
-BRAVE=(flatpak run --branch=stable --arch=x86_64 --command=brave com.brave.Browser --no-default-browser-check)
-if [ "$XDG_CURRENT_DESKTOP" = "gamescope" ] || pgrep -u "$(id -u)" -f start-gamescope-session >/dev/null 2>&1; then GAME=1; fi
-ID64="$(cat "$D/brave-gameid" 2>/dev/null)"
-if [ -z "$GAME" ] || [ -z "$ID64" ] || ! pgrep -x steam >/dev/null; then
-  exec "${BRAVE[@]}" ${URL:+"$URL"}
+URL="${1:-}"
+
+read_file() {
+  local path="$1"
+  [[ -f "$path" ]] || return 0
+  tr -d '[:space:]' < "$path"
+}
+
+launch_browser() {
+  if [[ ! -x "$D/browser-launch.sh" ]]; then
+    echo "No browser launcher at $D/browser-launch.sh" >&2
+    exit 1
+  fi
+  if [[ -n "$URL" ]]; then
+    exec "$D/browser-launch.sh" "$URL"
+  fi
+  exec "$D/browser-launch.sh"
+}
+
+GAME=0
+if [[ "${XDG_CURRENT_DESKTOP:-}" == gamescope || -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]] || pgrep -u "$(id -u)" -f start-gamescope-session >/dev/null 2>&1; then
+  GAME=1
 fi
-if pgrep -u "$(id -u)" -f '^/app/brave/brave( |$)' >/dev/null; then
-  "${BRAVE[@]}" ${URL:+"$URL"} >/dev/null 2>&1 &   # running: forward the URL to it
-  # Steam's rungameid on an already-running app only opens its library page, so ask Steam's UI to
-  # switch to the running app instead (same call the Grok Bot Top Bar plugin uses).
-  NODE="$(command -v node || ls /home/deck/.nvm/versions/node/*/bin/node 2>/dev/null | tail -1)"
-  sleep 0.7
-  if [ -n "$NODE" ] && TO=8000 "$NODE" "$D/brave-cdp.mjs" SharedJSContext "$D/brave-front.js" >/dev/null 2>&1; then exit 0; fi
+
+ID64="$(read_file "$D/browser-gameid")"
+APPID="$(read_file "$D/browser-appid")"
+PATTERN=""
+if [[ -f "$D/browser-pgrep" ]]; then
+  PATTERN="$(tr -d '\n' < "$D/browser-pgrep")"
+fi
+
+browser_up() {
+  [[ -n "$PATTERN" ]] || return 1
+  pgrep -u "$(id -u)" -f "$PATTERN" >/dev/null 2>&1
+}
+
+if [[ "$GAME" -eq 0 || -z "$ID64" ]] || ! pgrep -x steam >/dev/null 2>&1; then
+  launch_browser
+fi
+
+if browser_up; then
+  if [[ -n "$URL" ]]; then
+    "$D/browser-launch.sh" "$URL" >/dev/null 2>&1 &
+  else
+    "$D/browser-launch.sh" >/dev/null 2>&1 &
+  fi
+  NODE="$(command -v node || true)"
+  if [[ -n "$NODE" && "$APPID" =~ ^[0-9]+$ && -f "$D/cdp.mjs" ]]; then
+    tmp="$(mktemp)"
+    cat > "$tmp" <<EOF
+(() => { const ID = ${APPID}; const S = SteamUIStore; S.SetRunningApp(ID); S.NavigateToRunningApp(); return true; })()
+EOF
+    if TO=8000 "$NODE" "$D/cdp.mjs" SharedJSContext "$tmp" >/dev/null 2>&1; then
+      rm -f "$tmp"
+      exit 0
+    fi
+    rm -f "$tmp"
+  fi
   exec steam -ifrunning "steam://rungameid/$ID64"
 fi
-[ -n "$URL" ] && printf '%s' "$URL" > "$D/pending-url"
+
+if [[ -n "$URL" ]]; then
+  printf '%s' "$URL" > "$D/pending-url"
+fi
 exec steam -ifrunning "steam://rungameid/$ID64"

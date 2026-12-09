@@ -1,10 +1,13 @@
 #!/bin/bash
-# Stable launcher for Grok Bot (used by Desktop autostart, the Game Mode service and the
-# Steam shortcut). In Game Mode (gamescope session) it applies the double-typing fix;
-# in Desktop Mode it is a plain pass-through to the AppImage. Update the AppImage path
-# by re-pointing the appimage-real symlink.
+# Stable launcher. Desktop Mode runs the AppImage directly. A gamescope session
+# applies the Game Mode keyboard fix first. Point appimage-real at the AppImage.
+set -euo pipefail
 D="$(dirname "$(readlink -f "$0")")"
-if [ "$XDG_SESSION_DESKTOP" = gamescope ] || [ "$XDG_CURRENT_DESKTOP" = gamescope ] || [ -n "$GAMESCOPE_WAYLAND_DISPLAY" ]; then
+if [[ ! -e "$D/appimage-real" ]]; then
+  echo "Grok Bot AppImage is not linked at $D/appimage-real" >&2
+  exit 1
+fi
+if [[ "${XDG_SESSION_DESKTOP:-}" == gamescope || "${XDG_CURRENT_DESKTOP:-}" == gamescope || -n "${GAMESCOPE_WAYLAND_DISPLAY:-}" ]]; then
   exec "$D/gamemode-launch.sh" "$@"
 fi
 exec "$D/appimage-real" "$@"
