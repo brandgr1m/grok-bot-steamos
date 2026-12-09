@@ -1,1 +1,0 @@
-(() => { const S=SteamUIStore; let cfg=null; return {run:S.RunningApps.map(a=>a.appid+' '+a.display_name), main:S.MainRunningAppID, ids:S.m_runningAppIDs, focusedWin: S.WindowStore.m_unFocusedAppWindowID ?? null}; })()

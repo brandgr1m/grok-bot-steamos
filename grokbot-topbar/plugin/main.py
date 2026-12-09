@@ -1,4 +1,4 @@
-"""Grok Bot Top Bar backend (runs as the deck user, read-only except `reveal`).
+"""Grok Bot Top Bar backend (runs as the logged-in user, read-only except `reveal`).
 
 status(): reads Grok Bot's own local roster cache (sand-client-persistence/*roster.last-roster)
           for the most recently active bot's avatar shape/colour and the unread count.
@@ -15,6 +15,8 @@ import time
 import asyncio
 
 import decky
+
+import steam_ids
 
 HOME = decky.DECKY_USER_HOME
 PERSIST = os.path.join(HOME, ".config", "Grok Bot", "sand-client-persistence")
@@ -64,12 +66,23 @@ DIRECT = os.path.join(GROK_DIR, "gamemode-direct.sh")
 PROP = "GAMESCOPECTRL_BASELAYER_WINDOW"
 # gamescope only focuses windows that carry an app id. Grok Bot runs outside Steam, so we tag its
 # window with a private id Steam doesn't know (Steam ignores it, so it isn't listed as running).
-# Don't use the shortcut's own id (4093080514): Steam would list it as a running game again.
-GROKBOT_APPID = 1999999999
-# While Grok Bot is in front we tag it with its real Steam shortcut id instead, so Steam treats it as
-# the running app and applies Steam Input (Steam+X keyboard, trackpad mouse). Steam then lists it as
-# running only while it's open; hide() puts the private id back and Steam drops it again.
-SHORTCUT_APPID = 4093080514
+# Don't use the shortcut's own id here: Steam would list it as a running game again.
+GROKBOT_APPID = steam_ids.PRIVATE_APPID
+
+
+def _shortcut_appid():
+    """App id of the Grok Bot non-Steam shortcut on this machine.
+
+    The installer records the id Steam actually stored. If that file is missing,
+    compute it from the stable launcher path and the name "Grok Bot".
+    """
+    return steam_ids.resolve_appid(LAUNCHER, "Grok Bot", os.path.join(GROK_DIR, "shortcut-appid"))
+
+
+def _ids():
+    appid = _shortcut_appid()
+    # String, not a number: the 64-bit game id does not fit in a JavaScript number.
+    return {"shortcut_appid": appid, "game_id": str(steam_ids.game_id(appid))}
 
 
 def _env(display=":0"):
@@ -163,10 +176,11 @@ class Plugin:
     async def status(self):
         pid = _grok_pid()
         out = {"running": pid is not None, "shown": False, "agent": None, "unread": 0, "active_ago": None}
+        out.update(_ids())
         try:
             fa = _focused_app()
             out["focused_app"] = fa
-            if fa in (GROKBOT_APPID, SHORTCUT_APPID):
+            if fa in (GROKBOT_APPID, _shortcut_appid()):
                 out["shown"] = True
             elif GROKBOT_APPID in _applist():
                 out["shown"] = False
@@ -211,7 +225,7 @@ class Plugin:
                 if pid:
                     break
             if pid is None:
-                return {"ok": False, "how": "start failed"}
+                return {"ok": False, "how": "start failed", **_ids()}
         win = _grok_window(pid)
         if win is None:
             if how == "existing":
@@ -223,7 +237,7 @@ class Plugin:
                 if win:
                     break
         if win is None:
-            return {"ok": False, "how": how + ", no window"}
+            return {"ok": False, "how": how + ", no window", **_ids()}
         if _override() == win[1]:
             _run(["xprop", "-root", "-f", PROP, "32c", "-set", PROP, "0"])  # clear v0.2.1 window override
         if mode == "private":
@@ -231,14 +245,14 @@ class Plugin:
             _front(True)
         else:
             _front(False)
-            _tag(win, SHORTCUT_APPID)
+            _tag(win, _shortcut_appid())
         decky.logger.info(f"show[{mode}]: {how}, window {win[1]} on {win[2]}")
-        return {"ok": True, "how": how}
+        return {"ok": True, "how": how, **_ids()}
 
     async def hide(self):
         pid = _grok_pid()
         win = _grok_window(pid) if pid else None
-        if win and _get_tag(win) == SHORTCUT_APPID:
+        if win and _get_tag(win) == _shortcut_appid():
             _tag(win, GROKBOT_APPID)  # Steam drops it from the running list again
             decky.logger.info("hide: retagged private")
         if GROKBOT_APPID in _applist():

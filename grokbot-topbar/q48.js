@@ -1,2 +1,0 @@
-(() => { const d=SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document;
- return {side:SteamUIStore.WindowStore.GamepadUIMainWindowInstance.MenuStore.m_eOpenSideMenu, items:[...d.querySelectorAll('[data-grokbot-item]')].map(e=>({qam:!!e.closest('#QuickAccess-Menu'), cls:e.className.slice(-30), tab:e.getAttribute('tabindex'), vis:e.getBoundingClientRect().width>0, kids:e.querySelectorAll('div').length}))}; })()

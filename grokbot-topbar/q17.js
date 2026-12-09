@@ -1,1 +1,0 @@
-(() => ({running: SteamUIStore.RunningApps.map(a=>a.appid+' '+a.display_name), route: location.pathname, side: SteamUIStore.WindowStore.GamepadUIMainWindowInstance.MenuStore.m_eOpenSideMenu, icons: SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document.querySelectorAll('#grokbot-topbar-icon').length}))()

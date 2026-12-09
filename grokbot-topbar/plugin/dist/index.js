@@ -1,5 +1,5 @@
 const manifest = {"name":"Grok Bot Top Bar"};
-const API_VERSION = 2;
+const API_VERSION = 3;
 const internalAPIConnection = window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
 if (!internalAPIConnection) {
     throw new Error('[@decky/api]: Failed to connect to the loader as as the loader API was not initialized. This is likely a bug in Decky Loader.');
@@ -54,9 +54,10 @@ const FACES = {
 };
 const BRAND = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAABmJLR0QA/wD/AP+gvaeTAAAB70lEQVRYhdXYP2sUQRjH8Y9BMBdyEjCNXhcrGwstBN+AZTr7ewNWNhG0tbCxSCCFiPgKgqVa2YmllRctT9uQiFGDnsXuupNj19ud3WPPHzzFzT3Ps98ZZp75w4LpTIPYZVzCAKtp21eM8Rnfm6FVUx9DjDCZYaPUtz8PkFVsV4Aos235KDbWJk4awGR2kuaK1hJ2WwB5gNt4k/7eTXPXhtlrAWaCW0HO52nbXl2oNkYms09YT/Oew1v5SFXSZsRHX+EpvpT8/1I+Ipcl5WGiwpxaVX8C3wviLygvCXcCvy35RP/n6otZ2lemclzHjwK/Q1xMfZYlxTMrCYXqR8BMcL8g11aJ75PA51nQXlg8h5FAP3FjKtdZvCvxf4ireB+0DYuAqmwHZfYBK1P5ruF3xfjRNEyvAUxmjws6+bFGfC8M3GgB6BduBjnX8a1G/AZ5bRgU9K6ulvACdyVz4vV0r2doQDL5YK0FIJI69Cgydo2ITW7eyoAOOqVIdEAONO4QJNOY/Ezdk6yILrWC42yEjrHfIcx+ynBKsVtHG/Z36wivQX3JjtyFzuOI08v+CDsdwOxkMEWKOaA1sZkHNOKOsLFW+VrU5iG/zCof8mn3GlRkta9BGdQ8RirqohhqYa7SoRbqsSHU3J9j/vsHq7nrD7E1DQGJ9dGpAAAAAElFTkSuQmCC";
 
-// Grok Bot non-Steam shortcut
-const APPID = 4093080514;
-const GAMEID = "17579646947558424576";
+// The shortcut id depends on this machine's launcher path. The backend reports it.
+// game_id stays a string: the 64-bit value does not fit in a JavaScript number.
+let shortcutAppId = 0;
+let shortcutGameId = "";
 const ICON_ID = "grokbot-topbar-icon";
 const PREF_KEY = "grokbot-topbar-enabled";
 const getStatus = callable("status");
@@ -92,6 +93,13 @@ function nextSequence() {
 }
 // ---- state ----
 let status = { running: false, agent: null, unread: 0, active_ago: null };
+function noteStatus(next) {
+    status = next;
+    if (typeof next.shortcut_appid === "number" && next.shortcut_appid > 0)
+        shortcutAppId = next.shortcut_appid;
+    if (next.game_id)
+        shortcutGameId = next.game_id;
+}
 let animTimer;
 let queue = [];
 let el = null;
@@ -108,8 +116,8 @@ const isRunning = () => {
         return true;
     try {
         const ra = window.SteamUIStore?.RunningApps;
-        if (Array.isArray(ra))
-            return ra.some((a) => a?.appid === APPID);
+        if (Array.isArray(ra) && shortcutAppId)
+            return ra.some((a) => a?.appid === shortcutAppId);
     }
     catch { /* ignore */ }
     return false;
@@ -138,8 +146,10 @@ let lastTap = 0;
 let pendingShow = false;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const steamListsGrok = () => {
+    if (!shortcutAppId)
+        return false;
     try {
-        return (window.SteamUIStore?.RunningApps ?? []).some((a) => a?.appid === APPID);
+        return (window.SteamUIStore?.RunningApps ?? []).some((a) => a?.appid === shortcutAppId);
     }
     catch {
         return false;
@@ -153,15 +163,25 @@ async function onTap(ev) {
     lastTap = Date.now();
     pendingShow = true;
     try {
+        if (!shortcutAppId) {
+            try {
+                noteStatus(await getStatus());
+            }
+            catch { /* show() still tags the window */ }
+        }
         // backend: unhide/start it and tag its window with the shortcut id, so Steam treats it as the running
         // app (that's what gives it Steam Input: Steam+X keyboard, trackpad mouse).
         const r = await showGrok("steam");
+        if (typeof r?.shortcut_appid === "number" && r.shortcut_appid > 0)
+            shortcutAppId = r.shortcut_appid;
+        if (r?.game_id)
+            shortcutGameId = r.game_id;
         if (r?.ok) {
             const S = window.SteamUIStore;
             for (let i = 0; i < 30 && !steamListsGrok(); i++)
                 await sleep(100);
-            if (steamListsGrok()) {
-                S.SetRunningApp(APPID);
+            if (steamListsGrok() && shortcutAppId) {
+                S.SetRunningApp(shortcutAppId);
                 S.NavigateToRunningApp();
             }
             else {
@@ -176,8 +196,8 @@ async function onTap(ev) {
         }
         else {
             console.warn("[grokbot-topbar] show failed:", r?.how);
-            if (!isRunning())
-                window.SteamClient.Apps.RunGame(GAMEID, "", -1, 100); // last resort: old Steam launch
+            if (!isRunning() && shortcutGameId)
+                window.SteamClient.Apps.RunGame(shortcutGameId, "", -1, 100);
         }
     }
     catch (e) {
@@ -347,7 +367,7 @@ function removeIcon() {
 }
 async function poll() {
     try {
-        status = await getStatus();
+        noteStatus(await getStatus());
         if (!status.shown)
             shown = false;
         else
@@ -369,7 +389,7 @@ let listedSince = 0;
 function watchSteamButton() {
     try {
         const S = window.SteamUIStore;
-        if (!pendingShow && steamListsGrok() && S?.MainRunningAppID !== APPID) {
+        if (!pendingShow && steamListsGrok() && S?.MainRunningAppID !== shortcutAppId) {
             if (!listedSince)
                 listedSince = Date.now();
             else if (Date.now() - listedSince > 2000) {
