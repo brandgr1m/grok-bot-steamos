@@ -1,1 +1,0 @@
-(async () => { const c=(m)=>DeckyBackend.call('loader/call_plugin_method','Grok Bot Top Bar',m); const s=await c('status'); return {running:s.running, shown:s.shown, run: SteamUIStore.RunningApps.map(a=>a.display_name)}; })()

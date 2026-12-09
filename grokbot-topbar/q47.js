@@ -1,2 +1,0 @@
-(() => { const d=SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document; const ex=DFL.findModule(m=>m&&typeof m==='object'&&m.hB&&m.Lq&&m._j&&m.YF);
- const h=d.getElementById('header'); const fk=Object.keys(h).find(k=>k.startsWith('__reactFiber$')); let f=h[fk]; while(f&&f.elementType!==ex.hB) f=f.return; return {live:f.type===ex.hB.type, retype:String(ex.hB.type).includes('insertItem')}; })()

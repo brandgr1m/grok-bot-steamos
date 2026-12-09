@@ -1,1 +1,0 @@
-(() => { for(const c of window.webpackChunksteamui){ const f=c[1]['84978']; if(f){ const s=String(f); const i=s.indexOf('Yr=a.memo'); const j=s.indexOf('Mi=a.memo'); const k=s.lastIndexOf('a.memo(',j-10); return [s.slice(i,i+3500), s.slice(k-200,k+200), (s.match(/hB:\(\)=>\w+/)||[])[0]]; } } })()

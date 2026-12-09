@@ -1,7 +1,0 @@
-{
-  "name": "Grok Bot Top Bar",
-  "author": "deck",
-  "flags": [],
-  "api_version": 1,
-  "publish": { "tags": ["status"], "description": "Animated Grok Bot icon in the Game Mode top bar. Tap to open Grok Bot.", "image": "" }
-}

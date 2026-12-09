@@ -1,2 +1,0 @@
-(() => { const ex=DFL.findModule(m=>m&&typeof m==='object'&&m.hB&&m.Lq&&m._j&&m.YF); const d=SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document;
-return {patched: !String(ex.hB.type).includes('quickAccessHeader'), item: !!d.querySelector('[data-grokbot-item]'), icon: d.querySelectorAll('#grokbot-topbar-icon').length, route: location.pathname, run: SteamUIStore.RunningApps.map(a=>a.display_name)}; })()
