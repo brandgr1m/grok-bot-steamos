@@ -123,4 +123,34 @@ test "$hash1" = "$hash2"
 test ! -e "$HOME_FAKE/.config/autostart/grok-bot.desktop"
 test -f "$HOME_FAKE/.config/systemd/user/grok-bot-gamemode.service"
 
+# Dry-run uninstall must not delete the shortcut or the AppImage.
+"$ROOT/uninstall.sh" --dry-run --home "$HOME_FAKE"
+test -f "$VDF"
+test -x "$GROK/appimage"
+test -f "$APP"
+
+"$ROOT/uninstall.sh" --home "$HOME_FAKE"
+test -f "$APP"
+test ! -e "$GROK/appimage"
+test ! -e "$GROK/gamemode-launch.sh"
+test ! -e "$HOME_FAKE/homebrew/plugins/grokbot-topbar"
+test ! -e "$HOME_FAKE/.config/systemd/user/grok-bot-gamemode.service"
+test ! -e "$HOME_FAKE/.local/share/applications/grok-bot.desktop"
+test ! -e "$HOME_FAKE/.local/share/applications/grokbot-open-link.desktop"
+test ! -e "$GRID/${APPID}p.png"
+test ! -e "$GRID/${APPID}_hero.png"
+
+python3 - "$ROOT" "$VDF" <<'PY'
+import sys
+from pathlib import Path
+root, vdf = sys.argv[1:]
+sys.path.insert(0, str(Path(root) / "scripts"))
+import steam_shortcut
+entries = steam_shortcut.shortcuts_map(steam_shortcut.parse_bytes(Path(vdf).read_bytes()))
+names = [steam_shortcut.entry_name(item[2]) for item in entries if item[0] == "map"]
+assert names == [], names
+PY
+
+# A second run has nothing left to remove.
+"$ROOT/uninstall.sh" --home "$HOME_FAKE"
 echo "roundtrip ok"
