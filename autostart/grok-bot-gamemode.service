@@ -1,0 +1,12 @@
+[Unit]
+Description=Start Grok Bot in Game Mode
+After=gamescope-session.service
+PartOf=gamescope-session.target
+
+[Service]
+ExecStartPre=/bin/sleep 5
+ExecStart=/home/deck/.local/share/grok-bot/gamemode-autostart.sh
+Restart=no
+
+[Install]
+WantedBy=gamescope-session.target

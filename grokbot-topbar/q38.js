@@ -1,0 +1,1 @@
+(() => { let out=[]; for(const c of window.webpackChunksteamui){ for(const k in c[1]){ const s=String(c[1][k]); let i=s.indexOf('quickAccessHeader'); if(i>=0) out.push(k+': '+s.slice(Math.max(0,i-1500),i+600)); } } return out.map(s=>s.slice(0,2200)); })()

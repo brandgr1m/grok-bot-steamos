@@ -1,0 +1,3 @@
+(() => { const d=SteamUIStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow.document;
+ const p=DeckyPluginLoader.plugins.find(p=>p.name==='Grok Bot Top Bar');
+ return {plugin:p&&{v:p.version}, all:DeckyPluginLoader.plugins.map(p=>p.name+'@'+p.version), modals:[...d.querySelectorAll('.ModalOverlayContent.active')].map(e=>e.textContent.slice(0,150)), items:d.querySelectorAll('[data-grokbot-item]').length, dom:d.querySelectorAll('#grokbot-topbar-icon').length, route:location.pathname, side:SteamUIStore.WindowStore.GamepadUIMainWindowInstance.MenuStore.m_eOpenSideMenu, run:SteamUIStore.RunningApps.map(a=>a.appid+':'+a.display_name), main:SteamUIStore.MainRunningAppID}; })()

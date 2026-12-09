@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+X-GrokBot-Integrator=appimage
+Name=Grok Bot
+Exec=/home/deck/.local/share/grok-bot/appimage
+Icon=grok-bot
+Terminal=false
+StartupWMClass=grok-bot
+MimeType=x-scheme-handler/grokbot;x-scheme-handler/sand;
